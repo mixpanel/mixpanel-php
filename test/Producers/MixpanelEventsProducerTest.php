@@ -86,13 +86,16 @@ class MixpanelEventsProducerTest extends TestCase {
 
         $distinct_id = 1;
         $alias = 2;
-        $msg = $instance->createAlias($distinct_id, $alias);
 
-        $this->assertEquals('$create_alias', $msg['event']);
-        $this->assertEquals($distinct_id, $msg['properties']['distinct_id']);
-        $this->assertEquals($alias, $msg['properties']['alias']);
+        try {
+            $msg = $instance->createAlias($distinct_id, $alias);
 
-        @unlink($tmp_file);
+            $this->assertEquals('$create_alias', $msg['event']);
+            $this->assertEquals($distinct_id, $msg['properties']['distinct_id']);
+            $this->assertEquals($alias, $msg['properties']['alias']);
+        } finally {
+            @unlink($tmp_file);
+        }
     }
 
     public function testCreateAliasRespectsConsumerSetting() {
