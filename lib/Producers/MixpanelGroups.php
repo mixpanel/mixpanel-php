@@ -127,11 +127,12 @@ class Producers_MixpanelGroups extends Producers_MixpanelBaseProducer {
      * @param string|int $group_id the group id used for the group profile
      * @param array $props associative array of properties to set on the group profile
      * @param boolean $ignore_time If the $ignore_time property is true, Mixpanel will not automatically update the "Last Seen" property of the group profile. Otherwise, Mixpanel will add a "Last Seen" property associated with the current time
-     * @param array $modifiers extra top-level keys of the message. Hierarchical groups projects require a $company_id modifier, array('$company_id' => $company_id), on every group profile update; other projects send modifiers as given
+     * @param array $modifiers optional last argument: extra top-level keys of the message. Hierarchical groups projects require a $company_id modifier, array('$company_id' => $company_id), on every group profile update; other projects send modifiers as given. It is read with func_get_arg() rather than declared, so the signature stays compatible with existing subclasses
      * @throws LogicException on a hierarchical groups project, if the modifiers have no $company_id
      * @throws InvalidArgumentException on a hierarchical groups project, if $company_id is not a string or int, is only whitespace, contains "|" or differs from the $group_id of a '$company_id' group, or if another modifier is one /groups rejects or names a different profile
      */
-    public function set($group_key, $group_id, $props, $ignore_time = false, $modifiers = array()) {
+    public function set($group_key, $group_id, $props, $ignore_time = false) {
+        $modifiers = func_num_args() > 4 ? func_get_arg(4) : array();
         $payload = $this->_constructPayload($group_key, $group_id, '$set', $props, $ignore_time, $modifiers);
         $this->enqueue($payload);
     }
@@ -143,11 +144,12 @@ class Producers_MixpanelGroups extends Producers_MixpanelBaseProducer {
      * @param string|int $group_id the group id used for the group profile
      * @param array $props associative array of properties to set on the group profile
      * @param boolean $ignore_time If the $ignore_time property is true, Mixpanel will not automatically update the "Last Seen" property of the group profile. Otherwise, Mixpanel will add a "Last Seen" property associated with the current time
-     * @param array $modifiers extra top-level keys of the message. Hierarchical groups projects require a $company_id modifier, array('$company_id' => $company_id), on every group profile update; other projects send modifiers as given
+     * @param array $modifiers optional last argument: extra top-level keys of the message. Hierarchical groups projects require a $company_id modifier, array('$company_id' => $company_id), on every group profile update; other projects send modifiers as given. It is read with func_get_arg() rather than declared, so the signature stays compatible with existing subclasses
      * @throws LogicException on a hierarchical groups project, if the modifiers have no $company_id
      * @throws InvalidArgumentException on a hierarchical groups project, if $company_id is not a string or int, is only whitespace, contains "|" or differs from the $group_id of a '$company_id' group, or if another modifier is one /groups rejects or names a different profile
      */
-    public function setOnce($group_key, $group_id, $props, $ignore_time = false, $modifiers = array()) {
+    public function setOnce($group_key, $group_id, $props, $ignore_time = false) {
+        $modifiers = func_num_args() > 4 ? func_get_arg(4) : array();
         $payload = $this->_constructPayload($group_key, $group_id, '$set_once', $props, $ignore_time, $modifiers);
         $this->enqueue($payload);
     }
@@ -159,11 +161,12 @@ class Producers_MixpanelGroups extends Producers_MixpanelBaseProducer {
      * @param string|int $group_id the group id used for the group profile
      * @param array $props associative array of list property names to the value to remove from each
      * @param boolean $ignore_time If the $ignore_time property is true, Mixpanel will not automatically update the "Last Seen" property of the group profile. Otherwise, Mixpanel will add a "Last Seen" property associated with the current time
-     * @param array $modifiers extra top-level keys of the message. Hierarchical groups projects require a $company_id modifier, array('$company_id' => $company_id), on every group profile update; other projects send modifiers as given
+     * @param array $modifiers optional last argument: extra top-level keys of the message. Hierarchical groups projects require a $company_id modifier, array('$company_id' => $company_id), on every group profile update; other projects send modifiers as given. It is read with func_get_arg() rather than declared, so the signature stays compatible with existing subclasses
      * @throws LogicException on a hierarchical groups project, if the modifiers have no $company_id
      * @throws InvalidArgumentException on a hierarchical groups project, if $company_id is not a string or int, is only whitespace, contains "|" or differs from the $group_id of a '$company_id' group, or if another modifier is one /groups rejects or names a different profile
      */
-    public function remove($group_key, $group_id, $props, $ignore_time = false, $modifiers = array()) {
+    public function remove($group_key, $group_id, $props, $ignore_time = false) {
+        $modifiers = func_num_args() > 4 ? func_get_arg(4) : array();
         $payload = $this->_constructPayload($group_key, $group_id, '$remove', $props, $ignore_time, $modifiers);
         $this->enqueue($payload);
     }
@@ -176,11 +179,12 @@ class Producers_MixpanelGroups extends Producers_MixpanelBaseProducer {
      * @param string $prop the property that holds the list
      * @param string|array $val items to add to the list
      * @param boolean $ignore_time If the $ignore_time property is true, Mixpanel will not automatically update the "Last Seen" property of the group profile. Otherwise, Mixpanel will add a "Last Seen" property associated with the current time
-     * @param array $modifiers extra top-level keys of the message. Hierarchical groups projects require a $company_id modifier, array('$company_id' => $company_id), on every group profile update; other projects send modifiers as given
+     * @param array $modifiers optional last argument: extra top-level keys of the message. Hierarchical groups projects require a $company_id modifier, array('$company_id' => $company_id), on every group profile update; other projects send modifiers as given. It is read with func_get_arg() rather than declared, so the signature stays compatible with existing subclasses
      * @throws LogicException on a hierarchical groups project, if the modifiers have no $company_id
      * @throws InvalidArgumentException on a hierarchical groups project, if $company_id is not a string or int, is only whitespace, contains "|" or differs from the $group_id of a '$company_id' group, or if another modifier is one /groups rejects or names a different profile
      */
-    public function union($group_key, $group_id, $prop, $val, $ignore_time = false, $modifiers = array()) {
+    public function union($group_key, $group_id, $prop, $val, $ignore_time = false) {
+        $modifiers = func_num_args() > 5 ? func_get_arg(5) : array();
         $payload = $this->_constructPayload($group_key, $group_id, '$union', array("$prop" => $val), $ignore_time, $modifiers);
         $this->enqueue($payload);
     }
@@ -190,11 +194,12 @@ class Producers_MixpanelGroups extends Producers_MixpanelBaseProducer {
      * @param string|int $group_key the group_key used for groups in Project Settings
      * @param string|int $group_id the group id used for the group profile
      * @param boolean $ignore_time If the $ignore_time property is true, Mixpanel will not automatically update the "Last Seen" property of the profile. Otherwise, Mixpanel will add a "Last Seen" property associated with the current time
-     * @param array $modifiers extra top-level keys of the message. Hierarchical groups projects require a $company_id modifier, array('$company_id' => $company_id), on every group profile update; other projects send modifiers as given
+     * @param array $modifiers optional last argument: extra top-level keys of the message. Hierarchical groups projects require a $company_id modifier, array('$company_id' => $company_id), on every group profile update; other projects send modifiers as given. It is read with func_get_arg() rather than declared, so the signature stays compatible with existing subclasses
      * @throws LogicException on a hierarchical groups project, if the modifiers have no $company_id
      * @throws InvalidArgumentException on a hierarchical groups project, if $company_id is not a string or int, is only whitespace, contains "|" or differs from the $group_id of a '$company_id' group, or if another modifier is one /groups rejects or names a different profile
      */
-    public function deleteGroup($group_key, $group_id, $ignore_time = false, $modifiers = array()) {
+    public function deleteGroup($group_key, $group_id, $ignore_time = false) {
+        $modifiers = func_num_args() > 3 ? func_get_arg(3) : array();
         $payload = $this->_constructPayload($group_key, $group_id, '$delete', "", $ignore_time, $modifiers);
         $this->enqueue($payload);
     }

@@ -20,6 +20,32 @@ class HierarchicalGroupsTest_CaptureConsumer extends ConsumerStrategies_Abstract
 }
 
 /**
+ * A subclass that overrides the group methods with the signatures they have always had
+ */
+class HierarchicalGroupsTest_MasterSignatureGroups extends Producers_MixpanelGroups {
+
+    public function set($group_key, $group_id, $props, $ignore_time = false) {
+        parent::set($group_key, $group_id, $props, $ignore_time);
+    }
+
+    public function setOnce($group_key, $group_id, $props, $ignore_time = false) {
+        parent::setOnce($group_key, $group_id, $props, $ignore_time);
+    }
+
+    public function remove($group_key, $group_id, $props, $ignore_time = false) {
+        parent::remove($group_key, $group_id, $props, $ignore_time);
+    }
+
+    public function union($group_key, $group_id, $prop, $val, $ignore_time = false) {
+        parent::union($group_key, $group_id, $prop, $val, $ignore_time);
+    }
+
+    public function deleteGroup($group_key, $group_id, $ignore_time = false) {
+        parent::deleteGroup($group_key, $group_id, $ignore_time);
+    }
+}
+
+/**
  * Records the options each consumer is created with
  */
 class HierarchicalGroupsTest_OptionsConsumer extends ConsumerStrategies_AbstractConsumer {
@@ -1487,6 +1513,20 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         $this->assertEquals(2, $method->getNumberOfParameters());
         $method = new ReflectionMethod("Producers_MixpanelEvents", "track");
         $this->assertEquals(2, $method->getNumberOfParameters());
+    }
+
+    public function testSubclassesOverridingGroupMethodsStillLoadAndSend() {
+        $groups = new HierarchicalGroupsTest_MasterSignatureGroups("token");
+        $groups->set("team_id", "product_team", array("size" => 12));
+        $queue = $groups->getQueue();
+        $this->assertEquals(array("size" => 12), $queue[0]['$set']);
+        $groups->reset();
+
+        $parameters = array("set" => 4, "setOnce" => 4, "remove" => 4, "union" => 5, "deleteGroup" => 3);
+        foreach ($parameters as $name => $count) {
+            $method = new ReflectionMethod("Producers_MixpanelGroups", $name);
+            $this->assertEquals($count, $method->getNumberOfParameters(), $name);
+        }
     }
 
     public function testTrackStillTakesAnIdentityAsAThirdArgument() {
