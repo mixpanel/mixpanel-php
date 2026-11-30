@@ -16,7 +16,7 @@ require_once(dirname(__FILE__) . "/MixpanelGroups.php");
  * Nothing is sent to /engage: every update goes to /groups as the $user_id group profile within the user's company,
  * named either by an identity with a user id and a company, or by a distinct id (given directly or as the identity's
  * distinct_id) of the form $company:{company}|$user:{user}. Any other distinct id throws InvalidArgumentException.
- * An identity with a user id but no company uses the company a client bound with Mixpanel::forCompany() is bound to.
+ * An identity with a user id but no company throws LogicException: the identity must name the company.
  * /groups has no alias lookup, so passing $ignore_alias = true throws InvalidArgumentException there, and it does
  * not geolocate, so $ip is ignored for these user profiles (it is still sent).
  */
@@ -34,13 +34,6 @@ class Producers_MixpanelPeople extends Producers_MixpanelBaseProducer {
      * @var Producers_MixpanelGroups|null
      */
     private $_groups = null;
-
-    /**
-     * The company a client bound with Mixpanel::forCompany() is bound to, or null
-     * @var string|int|null
-     */
-    private $_boundCompanyId = null;
-
 
     /**
      * Creates a new people producer.
@@ -254,8 +247,7 @@ class Producers_MixpanelPeople extends Producers_MixpanelBaseProducer {
      * Without hierarchical groups, a distinct id (given directly or as an identity's distinct_id) is the ordinary
      * /engage update for that distinct id. On a hierarchical groups project nothing is sent to /engage: the update
      * is sent to /groups as the $user_id group profile within the user's company, taken either from the identity's
-     * user_id and company_id or from a distinct id of the form $company:{company}|$user:{user}. An identity with a
-     * user id but no company uses the company a client bound with Mixpanel::forCompany() is bound to.
+     * user_id and company_id or from a distinct id of the form $company:{company}|$user:{user}.
      * @param string|int|MixpanelIdentity $distinct_id
      * @param string $operation
      * @param mixed $value
@@ -264,7 +256,7 @@ class Producers_MixpanelPeople extends Producers_MixpanelBaseProducer {
      * @param boolean $ignore_alias
      * @throws InvalidArgumentException if the distinct id or identity cannot name a user profile in this project
      * @throws InvalidArgumentException on a hierarchical groups user profile, if $ignore_alias is true
-     * @throws LogicException if a hierarchical groups identity names no company and the client is not bound to one
+     * @throws LogicException if a hierarchical groups identity names no company
      */
     private function _enqueueProfileUpdate($distinct_id, $operation, $value, $ip, $ignore_time, $ignore_alias) {
         $target = $this->_resolveProfileTarget($distinct_id);
@@ -282,9 +274,8 @@ class Producers_MixpanelPeople extends Producers_MixpanelBaseProducer {
      * @param string|int|MixpanelIdentity $distinct_id
      * @return array array('distinct_id' => ...) for an /engage update, or array('user_id' => ..., 'company_id' => ...)
      * for a hierarchical groups user profile
-     * @throws InvalidArgumentException if the distinct id or identity cannot name a user profile in this project, or
-     * names a user from a company other than the bound one
-     * @throws LogicException if a hierarchical groups identity names no company and the client is not bound to one
+     * @throws InvalidArgumentException if the distinct id or identity cannot name a user profile in this project
+     * @throws LogicException if a hierarchical groups identity names no company
      */
     private function _resolveProfileTarget($distinct_id) {
         if ($distinct_id instanceof MixpanelIdentity) {
@@ -302,7 +293,6 @@ class Producers_MixpanelPeople extends Producers_MixpanelBaseProducer {
                 return array('distinct_id' => $distinct_id);
             }
             list($company_id, $user_id) = $this->_requireCombinedDistinctId($distinct_id);
-            $this->_requireBoundCompany($user_id, $company_id);
             return array('user_id' => $user_id, 'company_id' => $company_id);
         }
 
@@ -312,32 +302,14 @@ class Producers_MixpanelPeople extends Producers_MixpanelBaseProducer {
         }
         if ($identity->getUserId() === null) {
             throw new InvalidArgumentException("User profile updates require a user id, and " . $identity
-                . " has none. Use \$mp->forCompany(\$company_id)->company->set(\$props) to update the company's "
-                . "profile.");
+                . " has none. Use \$mp->group->set('\$company_id', \$company_id, \$props, false, array('\$company_id' => \$company_id)) to "
+                . "update the company's profile.");
         }
-        // The identity's own company; without one, the company a bound client is bound to
-        $company_id = $identity->getCompanyId() !== null ? $identity->getCompanyId() : $this->_boundCompanyId;
-        if ($company_id === null) {
+        if ($identity->getCompanyId() === null) {
             throw new LogicException("User profile updates for hierarchical groups projects require a company, and "
-                . $identity . " has none. Add company_id to the identity, or send through \$mp->forCompany(\$company_id).");
+                . $identity . " has none. Add company_id to the identity.");
         }
-        $this->_requireBoundCompany($identity->getUserId(), $company_id);
-        return array('user_id' => $identity->getUserId(), 'company_id' => $company_id);
-    }
-
-    /**
-     * The company is part of the user's identity, so a bound client only checks that it matches. Ids may be strings
-     * or integers, so they are compared as strings.
-     * @param string|int $user_id
-     * @param string|int $company_id
-     * @throws InvalidArgumentException if the client is bound to a different company
-     */
-    private function _requireBoundCompany($user_id, $company_id) {
-        if ($this->_boundCompanyId !== null && (string) $company_id !== (string) $this->_boundCompanyId) {
-            throw new InvalidArgumentException("This client is bound to company \"" . $this->_boundCompanyId
-                . "\", but user \"" . $user_id . "\" belongs to company \"" . $company_id . "\". Update the user "
-                . "through a client for that company, or one without forCompany.");
-        }
+        return array('user_id' => $identity->getUserId(), 'company_id' => $identity->getCompanyId());
     }
 
     /**
@@ -414,22 +386,6 @@ class Producers_MixpanelPeople extends Producers_MixpanelBaseProducer {
     }
 
     /**
-     * Returns a people producer that refuses user profile updates for any company other than $company_id. It queues
-     * on the same groups producer; this producer is unchanged. Mixpanel::forCompany() uses it on hierarchical groups
-     * projects, where every user profile update goes to that groups producer.
-     * @internal Use Mixpanel::forCompany().
-     * @param string|int $company_id
-     * @return Producers_MixpanelPeople
-     */
-    public function forCompany($company_id) {
-        $view = clone $this;
-        // the clone copied this producer's own queue; reset() would empty the shared groups queue
-        $view->_resetOwnQueue();
-        $view->_boundCompanyId = $company_id;
-        return $view;
-    }
-
-    /**
      * Returns the producer identity-based profile updates on a hierarchical groups project are queued on
      * @internal Used by this producer's identity-based profile updates.
      * @return Producers_MixpanelGroups
@@ -492,13 +448,6 @@ class Producers_MixpanelPeople extends Producers_MixpanelBaseProducer {
         $attempts = 0;
         while (!parent::flush() && ++$attempts < 10) {
         }
-    }
-
-    /**
-     * Empties this producer's own queue, never the groups producer's
-     */
-    private function _resetOwnQueue() {
-        parent::reset();
     }
 
     /**

@@ -5,7 +5,6 @@ require_once(dirname(__FILE__) . "/Base/MixpanelBase.php");
 require_once(dirname(__FILE__) . "/Producers/MixpanelPeople.php");
 require_once(dirname(__FILE__) . "/Producers/MixpanelEvents.php");
 require_once(dirname(__FILE__) . "/Producers/MixpanelGroups.php");
-require_once(dirname(__FILE__) . "/Producers/MixpanelCompany.php");
 
 /**
  * This is the main class for the Mixpanel PHP Library which provides all of the methods you need to track events,
@@ -122,7 +121,8 @@ require_once(dirname(__FILE__) . "/Producers/MixpanelCompany.php");
  * $mp->identifyWithIdentity($identity);
  * $mp->track("Signup");
  * $mp->people->set($identity, array("role" => "admin"));
- * $mp->forCompany("acme")->company->set(array("tier" => "enterprise"));
+ * $mp->group->set('$company_id', "acme", array("tier" => "enterprise"), false, array('$company_id' => "acme"));
+ * $mp->group->set("department", "finance", array("floor" => 3), false, array('$company_id' => "acme"));
  *
  */
 class Mixpanel extends Base_MixpanelBase {
@@ -146,14 +146,6 @@ class Mixpanel extends Base_MixpanelBase {
      * @var Producers_MixpanelPeople
      */
     public $group;
-
-
-    /**
-     * An instance of the MixpanelCompany class (used to update the profile of the company bound by forCompany()).
-     * Its methods throw LogicException on a client with no bound company.
-     * @var Producers_MixpanelCompany
-     */
-    public $company;
  
 
 
@@ -176,40 +168,6 @@ class Mixpanel extends Base_MixpanelBase {
         // identity-based user profile updates on a hierarchical groups project go to /groups, on the group queue.
         // The producers are created in this order so the end-of-request flush runs /engage, /track, then /groups.
         $this->group = $this->people->getGroupsProducer();
-        $this->company = new Producers_MixpanelCompany($this->group);
-    }
-
-
-    /**
-     * Returns a view of this client whose group producer adds a top-level $company_id to every group profile
-     * message, and whose company producer updates the company's own profile. Hierarchical groups projects require
-     * $company_id on every group profile update:
-     *
-     * $acme = $mp->forCompany("acme");
-     * $acme->company->set($company_properties);
-     * $acme->group->set("department", "finance", $department_properties);
-     *
-     * forCompany is meant for writes that carry no identity: the company's own profile and custom group profiles.
-     * Send events and user profiles with a MixpanelIdentity that names the company. Events from the view don't add
-     * the bound company.
-     *
-     * The view shares this client's queues, consumers and identity, so nothing is sent separately; this client is
-     * unchanged. Identity-based people updates use the identity's own company; on a hierarchical groups project an
-     * identity with a user id but no company uses this one, and the view throws InvalidArgumentException for a user
-     * from another company.
-     * @param string|int $company_id the id of the top-level company
-     * @return Mixpanel
-     * @throws InvalidArgumentException if $company_id is empty or only whitespace, or on a hierarchical groups
-     * project contains "|"
-     */
-    public function forCompany($company_id) {
-        $view = clone $this;
-        $view->group = $this->group->forCompany($company_id);
-        $view->company = new Producers_MixpanelCompany($view->group);
-        if ($this->_isHierarchical()) {
-            $view->people = $this->people->forCompany($company_id);
-        }
-        return $view;
     }
 
 

@@ -165,10 +165,6 @@ class HierarchicalGroupsScenariosTest extends \PHPUnit\Framework\TestCase {
         $this->fail("Expected $class");
     }
 
-    private function forCompany() {
-        return $this->_mp->forCompany(self::COMPANY_ID);
-    }
-
     // #region Events
 
     public function testTrackAnonymous() {
@@ -325,33 +321,33 @@ class HierarchicalGroupsScenariosTest extends \PHPUnit\Framework\TestCase {
     // #region Company
 
     public function testSetCompanyProperty() {
-        $this->forCompany()->group->set('$company_id', self::COMPANY_ID, array("tier" => "enterprise"));
+        $this->_mp->group->set('$company_id', self::COMPANY_ID, array("tier" => "enterprise"), false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertEquals(array("tier" => "enterprise"), $this->onlyCompanyUpdate($this->_mp, '$set'));
     }
 
     public function testSetCompanyProperties() {
-        $this->forCompany()->group->set('$company_id', self::COMPANY_ID, array("tier" => "enterprise",
-            "employees" => 500));
+        $this->_mp->group->set('$company_id', self::COMPANY_ID, array("tier" => "enterprise",
+            "employees" => 500), false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertEquals(array("tier" => "enterprise", "employees" => 500),
             $this->onlyCompanyUpdate($this->_mp, '$set'));
     }
 
     public function testSetOnceCompanyProperty() {
-        $this->forCompany()->group->setOnce('$company_id', self::COMPANY_ID, array("founded" => 2009));
+        $this->_mp->group->setOnce('$company_id', self::COMPANY_ID, array("founded" => 2009), false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertEquals(array("founded" => 2009), $this->onlyCompanyUpdate($this->_mp, '$set_once'));
     }
 
     public function testUnionCompanyProperty() {
-        $this->forCompany()->group->union('$company_id', self::COMPANY_ID, "regions", array("us", "eu"));
+        $this->_mp->group->union('$company_id', self::COMPANY_ID, "regions", array("us", "eu"), false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertEquals(array("regions" => array("us", "eu")), $this->onlyCompanyUpdate($this->_mp, '$union'));
     }
 
     public function testRemoveCompanyProperty() {
-        $this->forCompany()->group->remove('$company_id', self::COMPANY_ID, array("regions" => "eu"));
+        $this->_mp->group->remove('$company_id', self::COMPANY_ID, array("regions" => "eu"), false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertEquals(array("regions" => "eu"), $this->onlyCompanyUpdate($this->_mp, '$remove'));
     }
@@ -360,56 +356,56 @@ class HierarchicalGroupsScenariosTest extends \PHPUnit\Framework\TestCase {
     // #region Custom groups
 
     public function testSetUsersCustomGroup() {
-        $this->forCompany()->people->set(self::user(), array("team_id" => self::TEAM_ID));
+        $this->_mp->people->set(self::user(), array("team_id" => self::TEAM_ID));
 
         $set = $this->onlyUserUpdate($this->_mp, '$set');
         $this->assertSame(array("team_id" => self::TEAM_ID), $set);
     }
 
     public function testRemoveUsersCustomGroup() {
-        $this->forCompany()->people->remove(self::user(), array("team_id"));
+        $this->_mp->people->remove(self::user(), array("team_id"));
 
         $this->assertEquals(array("team_id"), $this->onlyUserUpdate($this->_mp, '$unset'));
     }
 
     public function testSetCustomGroupProperty() {
-        $this->forCompany()->group->set("team_id", self::TEAM_ID, array("name" => "Platform"));
+        $this->_mp->group->set("team_id", self::TEAM_ID, array("name" => "Platform"), false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertEquals(array("name" => "Platform"), $this->onlyTeamUpdate($this->_mp, '$set'));
     }
 
     public function testSetCustomGroupProperties() {
-        $this->forCompany()->group->set("team_id", self::TEAM_ID, array("name" => "Platform", "size" => 8));
+        $this->_mp->group->set("team_id", self::TEAM_ID, array("name" => "Platform", "size" => 8), false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertEquals(array("name" => "Platform", "size" => 8), $this->onlyTeamUpdate($this->_mp, '$set'));
     }
 
     public function testSetOnceCustomGroupProperty() {
-        $this->forCompany()->group->setOnce("team_id", self::TEAM_ID, array("created" => "today"));
+        $this->_mp->group->setOnce("team_id", self::TEAM_ID, array("created" => "today"), false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertEquals(array("created" => "today"), $this->onlyTeamUpdate($this->_mp, '$set_once'));
     }
 
     public function testUnionCustomGroupProperty() {
-        $this->forCompany()->group->union("team_id", self::TEAM_ID, "tools", array("jira", "slack"));
+        $this->_mp->group->union("team_id", self::TEAM_ID, "tools", array("jira", "slack"), false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertEquals(array("tools" => array("jira", "slack")), $this->onlyTeamUpdate($this->_mp, '$union'));
     }
 
     public function testRemoveCustomGroupProperty() {
-        $this->forCompany()->group->remove("team_id", self::TEAM_ID, array("tools" => "jira"));
+        $this->_mp->group->remove("team_id", self::TEAM_ID, array("tools" => "jira"), false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertEquals(array("tools" => "jira"), $this->onlyTeamUpdate($this->_mp, '$remove'));
     }
 
     public function testDeleteCompany() {
-        $this->forCompany()->group->deleteGroup('$company_id', self::COMPANY_ID);
+        $this->_mp->group->deleteGroup('$company_id', self::COMPANY_ID, false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertSame("", $this->onlyCompanyUpdate($this->_mp, '$delete'));
     }
 
     public function testDeleteCustomGroup() {
-        $this->forCompany()->group->deleteGroup("team_id", self::TEAM_ID);
+        $this->_mp->group->deleteGroup("team_id", self::TEAM_ID, false, array('$company_id' => self::COMPANY_ID));
 
         $this->assertSame("", $this->onlyTeamUpdate($this->_mp, '$delete'));
     }

@@ -610,73 +610,23 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         $this->assertCount(0, $this->_legacy->group->getQueue());
     }
 
-    public function testForCompanyAcceptsAUserFromTheBoundCompany() {
-        $this->_hg->forCompany("acme")->people->set(self::hgUser(), array("role" => "admin"));
-        $msg = self::lastMessage($this->_hg->group);
-
-        $this->assertEquals("acme", $msg['$company_id']);
-    }
-
-    public function testForCompanyRefusesAUserFromAnotherCompany() {
-        $people = $this->_hg->forCompany("other")->people;
-        $this->assertThrows("InvalidArgumentException", function () use ($people) {
-            $people->set(HierarchicalGroupsTest::hgUserForClosure(), array("role" => "admin"));
-        });
-        $this->assertThrows("InvalidArgumentException", function () use ($people) {
-            $people->set('$company:acme|$user:user_123', array("role" => "admin"));
-        });
-        $this->assertCount(0, $this->_hg->group->getQueue());
-    }
-
-    public function testForCompanyUsesTheBoundCompanyForAUserOnlyIdentity() {
-        $people = $this->_hg->forCompany("acme")->people;
-        $identity = self::identity(array("user_id" => "user_123"));
-
-        $people->set($identity, array("plan" => "pro"));
-        $people->setOnce($identity, array("plan" => "pro"));
-        $people->append($identity, "tags", array("a"));
-        $people->remove($identity, array("plan"));
-        $people->deleteUser($identity);
-
-        $operations = array('$set', '$set_once', '$union', '$unset', '$delete');
-        $queue = $this->_hg->group->getQueue();
-        $this->assertCount(count($operations), $queue);
-        foreach ($queue as $i => $msg) {
-            $this->assertArrayHasKey($operations[$i], $msg);
-            $this->assertEquals('$user_id', $msg['$group_key']);
-            $this->assertEquals("user_123", $msg['$group_id']);
-            $this->assertSame("acme", $msg['$company_id']);
-            $this->assertArrayNotHasKey('$distinct_id', $msg);
-        }
-    }
-
-    public function testUnboundClientStillRefusesAUserOnlyIdentity() {
+    public function testUserOnlyIdentityIsRefusedForEveryProfileOperation() {
         $people = $this->_hg->people;
-        $this->assertThrows("LogicException", function () use ($people) {
-            $people->set(new MixpanelIdentity(array("user_id" => "user_123")), array("plan" => "pro"));
-        });
+        $identity = self::identity(array("user_id" => "user_123"));
+        $calls = array(
+            function () use ($people, $identity) { $people->set($identity, array("plan" => "pro")); },
+            function () use ($people, $identity) { $people->setOnce($identity, array("plan" => "pro")); },
+            function () use ($people, $identity) { $people->append($identity, "tags", array("a")); },
+            function () use ($people, $identity) { $people->remove($identity, array("plan")); },
+            function () use ($people, $identity) { $people->deleteUser($identity); },
+        );
+        foreach ($calls as $call) {
+            $e = $this->assertThrows("LogicException", $call);
+            $this->assertMessageContains("require a company", $e);
+            $this->assertMessageContains("Add company_id to the identity", $e);
+        }
         $this->assertCount(0, $this->_hg->group->getQueue());
-    }
-
-    public function testForCompanyComparesIntegerAndStringCompaniesAsStrings() {
-        $this->_hg->forCompany(42)->people->set(
-            self::identity(array("user_id" => "user_123", "company_id" => "42")), array("plan" => "pro"));
-        $this->assertSame("42", self::lastMessage($this->_hg->group)['$company_id']);
-
-        $this->_hg->forCompany("42")->people->set(
-            self::identity(array("user_id" => "user_123", "company_id" => 42)), array("plan" => "pro"));
-        $this->assertSame("42", self::lastMessage($this->_hg->group)['$company_id']);
-
-        $this->_hg->forCompany(42)->people->set(self::identity(array("user_id" => 7)), array("plan" => "pro"));
-        $msg = self::lastMessage($this->_hg->group);
-        $this->assertSame("42", $msg['$company_id']);
-        $this->assertSame("7", $msg['$group_id']);
-
-        $people = $this->_hg->forCompany(42)->people;
-        $this->assertThrows("InvalidArgumentException", function () use ($people) {
-            $people->set(new MixpanelIdentity(array("user_id" => 7, "company_id" => 43)), array("plan" => "pro"));
-        });
-        $this->assertCount(3, $this->_hg->group->getQueue());
+        $this->assertCount(0, $people->getQueue());
     }
 
     public function testEmptyPropertiesStillValidateAnIdentity() {
@@ -695,10 +645,6 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
                 $this->assertThrows("InvalidArgumentException", function () use ($hg, $method, $empty) {
                     $hg->$method("user_123", $empty);
                 });
-                $other = $this->_hg->forCompany("other")->people;
-                $this->assertThrows("InvalidArgumentException", function () use ($other, $method, $empty) {
-                    $other->$method(HierarchicalGroupsTest::hgUserForClosure(), $empty);
-                });
                 $this->assertThrows("InvalidArgumentException", function () use ($legacy, $method, $empty) {
                     $legacy->$method(HierarchicalGroupsTest::hgUserForClosure(), $empty);
                 });
@@ -709,7 +655,6 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
                 // valid ids still send nothing
                 $hg->$method(self::hgUser(), $empty);
                 $hg->$method('$company:acme|$user:user_123', $empty);
-                $this->_hg->forCompany("acme")->people->$method(self::identity(array("user_id" => "u")), $empty);
                 $legacy->$method(self::identity(array("distinct_id" => "user_123")), $empty);
                 // a plain distinct id without hierarchical groups returns silently, as on master
                 $legacy->$method("user_123", $empty);
@@ -758,7 +703,7 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
             $people->set(new MixpanelIdentity(array("company_id" => "acme")), array("tier" => "ent"));
         });
 
-        $this->assertMessageContains("forCompany(\$company_id)->company->set(\$props)", $e);
+        $this->assertMessageContains("group->set('\$company_id', \$company_id, \$props, false, array('\$company_id' => \$company_id))", $e);
     }
 
     public function testUserIdentityWithoutDistinctIdIsRejectedForLegacy() {
@@ -805,10 +750,9 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testPeopleResetKeepsCompanyAndGroupUpdatesForHierarchicalGroups() {
-        $acme = $this->_hg->forCompany("acme");
-        $acme->company->set(array("tier" => "enterprise"));
+        $this->_hg->group->set('$company_id', "acme", array("tier" => "enterprise"), false, array('$company_id' => "acme"));
         $this->_hg->people->set(self::hgUser(), array("role" => "admin"));
-        $acme->group->set("team", "growth", array("size" => 5));
+        $this->_hg->group->set("team", "growth", array("size" => 5), false, array('$company_id' => "acme"));
         $this->_hg->people->deleteUser(self::hgUser());
 
         $this->_hg->people->reset();
@@ -819,18 +763,6 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         $this->assertEquals(array("tier" => "enterprise"), $queue[0]['$set']);
         $this->assertEquals("team", $queue[1]['$group_key']);
         $this->assertEquals("growth", $queue[1]['$group_id']);
-    }
-
-    public function testPeopleResetThroughForCompanyViewKeepsCompanyUpdatesForHierarchicalGroups() {
-        $acme = $this->_hg->forCompany("acme");
-        $acme->company->set(array("tier" => "enterprise"));
-        $acme->people->set(self::identity(array("user_id" => "user_123")), array("role" => "admin"));
-
-        $acme->people->reset();
-
-        $queue = $this->_hg->group->getQueue();
-        $this->assertCount(1, $queue);
-        $this->assertEquals('$company_id', $queue[0]['$group_key']);
     }
 
     public function testPeopleFlushSendsUserProfileUpdatesToGroupsOnceForHierarchicalGroups() {
@@ -901,17 +833,6 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         $this->assertEquals("/engage", $sent[0][0]);
     }
 
-    public function testForCompanyPeopleViewLeavesTheSharedQueueToTheClient() {
-        $acme = $this->_hg->forCompany("acme");
-        $acme->people->set(self::hgUser(), array("role" => "admin"));
-
-        // binding a view does not reset, and a view going away does not flush, the client's queue
-        $other = $this->_hg->forCompany("other");
-        $acme = $other = null;
-        $this->assertCount(1, $this->_hg->group->getQueue());
-        $this->assertEquals($this->_hg->group->getQueue(), $this->_hg->people->getQueue());
-    }
-
     public function testPeopleQueueIsItsOwnForLegacy() {
         $this->_legacy->people->set("user_123", array("role" => "admin"));
         $this->_legacy->group->set("department", "finance", array("plan" => "x"));
@@ -924,26 +845,28 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
     // #endregion
     // #region Group profiles
 
-    public function testForCompanyAddsTopLevelCompanyId() {
-        $this->_hg->forCompany("acme")->group->set("department", "finance", array("plan" => "enterprise"));
+    public function testExplicitCompanyIsSentAsTopLevelCompanyId() {
+        $this->_hg->group->set("department", "finance", array("plan" => "enterprise"), false, array('$company_id' => "acme"));
         $msg = self::lastMessage($this->_hg->group);
+        unset($msg['$time']);
 
-        $this->assertEquals("acme", $msg['$company_id']);
-        $this->assertEquals("department", $msg['$group_key']);
-        $this->assertEquals("finance", $msg['$group_id']);
-        $this->assertArrayNotHasKey('$company_id', $msg['$set']);
+        $this->assertSame(array(
+            '$token' => "token",
+            '$group_key' => "department",
+            '$group_id' => "finance",
+            '$set' => array("plan" => "enterprise"),
+            '$company_id' => "acme",
+        ), $msg);
     }
 
     public function testUserAndCompanyProfilesHaveBareGroupIds() {
-        $acme = $this->_hg->forCompany("acme");
-
-        $acme->group->set('$user_id', "user_123", array("role" => "admin"));
+        $this->_hg->group->set('$user_id', "user_123", array("role" => "admin"), false, array('$company_id' => "acme"));
         $user = self::lastMessage($this->_hg->group);
         $this->assertEquals('$user_id', $user['$group_key']);
         $this->assertEquals("user_123", $user['$group_id']);
         $this->assertEquals("acme", $user['$company_id']);
 
-        $acme->group->set('$company_id', "acme", array("tier" => "ent"));
+        $this->_hg->group->set('$company_id', "acme", array("tier" => "ent"), false, array('$company_id' => "acme"));
         $company = self::lastMessage($this->_hg->group);
         $this->assertEquals('$company_id', $company['$group_key']);
         $this->assertEquals("acme", $company['$group_id']);
@@ -951,28 +874,39 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testEveryGroupOperationCarriesCompany() {
-        $acme = $this->_hg->group->forCompany("acme");
+        $group = $this->_hg->group;
 
-        $acme->set("department", "finance", array("plan" => "enterprise"));
-        $acme->setOnce("department", "finance", array("plan" => "enterprise"));
-        $acme->remove("department", "finance", array("plan" => "enterprise"));
-        $acme->union("department", "finance", "tags", array("a"));
-        $acme->deleteGroup("department", "finance");
+        $group->set("department", "finance", array("plan" => "enterprise"), false, array('$company_id' => "acme"));
+        $group->setOnce("department", "finance", array("plan" => "enterprise"), false, array('$company_id' => "acme"));
+        $group->remove("department", "finance", array("plan" => "enterprise"), false, array('$company_id' => "acme"));
+        $group->union("department", "finance", "tags", array("a"), false, array('$company_id' => "acme"));
+        $group->deleteGroup("department", "finance", false, array('$company_id' => "acme"));
 
-        $queue = $this->_hg->group->getQueue();
+        $queue = $group->getQueue();
         $this->assertCount(5, $queue);
         foreach ($queue as $msg) {
-            $this->assertEquals("acme", $msg['$company_id']);
+            $this->assertSame("acme", $msg['$company_id']);
+            $this->assertArrayNotHasKey('$ignore_time', $msg);
         }
     }
 
     public function testHierarchicalGroupWithoutCompanyIsRejected() {
         $group = $this->_hg->group;
-        $e = $this->assertThrows("LogicException", function () use ($group) {
-            $group->set("department", "finance", array("plan" => "enterprise"));
-        });
-
-        $this->assertMessageContains("forCompany", $e);
+        $calls = array(
+            function () use ($group) { $group->set("department", "finance", array("plan" => "enterprise")); },
+            function () use ($group) { $group->setOnce("department", "finance", array("plan" => "enterprise")); },
+            function () use ($group) { $group->remove("department", "finance", array("tags" => "a")); },
+            function () use ($group) { $group->union("department", "finance", "tags", array("a")); },
+            function () use ($group) { $group->deleteGroup("department", "finance"); },
+            // the company is never taken from the group id
+            function () use ($group) { $group->set('$company_id', "acme", array("tier" => "enterprise")); },
+            function () use ($group) { $group->deleteGroup('$company_id', "acme"); },
+        );
+        foreach ($calls as $call) {
+            $e = $this->assertThrows("LogicException", $call);
+            $this->assertMessageContains("require a company", $e);
+            $this->assertMessageContains("array('\$company_id' => \$company_id)", $e);
+        }
         $this->assertCount(0, $group->getQueue());
     }
 
@@ -984,90 +918,115 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         $this->assertEquals("company", $msg['$group_key']);
     }
 
-    public function testForCompanyOnLegacyClientAddsCompanyId() {
-        $this->_legacy->forCompany("acme")->group->set("company", "Acme Inc.", array("plan" => "x"));
-        $msg = self::lastMessage($this->_legacy->group);
+    public function testExplicitCompanyKeepsIgnoreTime() {
+        $this->_hg->group->set("department", "finance", array("plan" => "enterprise"), true, array('$company_id' => "acme"));
+        $msg = self::lastMessage($this->_hg->group);
 
-        $this->assertEquals("acme", $msg['$company_id']);
+        $this->assertTrue($msg['$ignore_time']);
+        $this->assertSame("acme", $msg['$company_id']);
     }
 
-    public function testForCompanyRejectsEmpty() {
+    public function testExplicitCompanyIsSentAsGivenForLegacy() {
+        // nothing is checked or converted, so a legacy client sends what it was asked to
+        foreach (array("acme", 42, "", " ", "ac|me", 1.5) as $company_id) {
+            $this->_legacy->group->set("company", "Acme Inc.", array("plan" => "x"), false, array('$company_id' => $company_id));
+            $msg = self::lastMessage($this->_legacy->group);
+
+            $this->assertSame($company_id, $msg['$company_id']);
+        }
+        $this->_legacy->group->set('$company_id', "globex", array("plan" => "x"), false, array('$company_id' => "acme"));
+        $this->assertSame("acme", self::lastMessage($this->_legacy->group)['$company_id']);
+    }
+
+    public function testEmptyOrMissingCompanyModifierIsNotACompany() {
         $mp = $this->_hg;
-        foreach (array("", null) as $company_id) {
-            $this->assertThrows("InvalidArgumentException", function () use ($mp, $company_id) {
-                $mp->forCompany($company_id);
-            });
-            $this->assertThrows("InvalidArgumentException", function () use ($mp, $company_id) {
-                $mp->group->forCompany($company_id);
+        foreach (array(array('$company_id' => ""), array('$company_id' => null), array('$time' => 1), array()) as $modifiers) {
+            $this->assertThrows("LogicException", function () use ($mp, $modifiers) {
+                $mp->group->set("department", "finance", array("plan" => "x"), false, $modifiers);
             });
         }
-    }
-
-    public function testForCompanyKeepsAddAndAppendRejected() {
-        $acme = $this->_hg->forCompany("acme");
-        $this->assertThrows("BadMethodCallException", function () use ($acme) {
-            $acme->people->increment("user_123", "logins", 1);
+        foreach (array(1.5, true, array("acme")) as $company_id) {
+            $this->assertThrows("InvalidArgumentException", function () use ($mp, $company_id) {
+                $mp->group->set("department", "finance", array("plan" => "x"), false, array('$company_id' => $company_id));
+            });
+        }
+        $this->assertThrows("InvalidArgumentException", function () use ($mp) {
+            $mp->group->set("department", "finance", array("plan" => "x"), false, "acme");
         });
+        $this->assertCount(0, $mp->group->getQueue());
     }
 
-    public function testForCompanyLeavesTheReceiverUnchangedAndSharesItsQueue() {
-        $acme = $this->_hg->forCompany("acme");
-        $other = $acme->forCompany("other");
+    public function testOtherModifiersAreSentAsTopLevelKeys() {
+        $this->_hg->group->set("department", "finance", array("plan" => "x"), false,
+            array('$company_id' => "acme", '$ip' => "1.2.3.4"));
+        $msg = self::lastMessage($this->_hg->group);
 
-        $this->assertNotSame($this->_hg, $acme);
-        $this->assertNull($this->_hg->group->getCompanyId());
-        $this->assertEquals("acme", $acme->group->getCompanyId());
-        $this->assertEquals("other", $other->group->getCompanyId());
-        $this->assertSame($this->_hg->people->getGroupsProducer(), $acme->people->getGroupsProducer());
-
-        $acme->group->set("department", "finance", array("plan" => "x"));
-        $other->group->set("department", "finance", array("plan" => "x"));
-        $this->assertCount(2, $this->_hg->group->getQueue());
-        $this->assertEquals($this->_hg->group->getQueue(), $acme->group->getQueue());
-
-        // a view going away leaves the shared queue to the client that owns it
-        $acme = $other = null;
-        $this->assertCount(2, $this->_hg->group->getQueue());
+        $this->assertSame("acme", $msg['$company_id']);
+        $this->assertSame("1.2.3.4", $msg['$ip']);
+        $this->assertSame(array("plan" => "x"), $msg['$set']);
     }
 
-    public function testForCompanyViewResetsTheSharedQueue() {
-        $this->_hg->forCompany("acme")->group->set("department", "finance", array("plan" => "x"));
-        $view = $this->_hg->group->forCompany("acme");
+    public function testModifiersThatGroupsRejectsOrThatRetargetTheUpdateAreRefused() {
+        $group = $this->_hg->group;
+        $refused = array(
+            array('$distinct_id', "u1", "InvalidArgumentException"),
+            array('$ignore_alias', true, "InvalidArgumentException"),
+            array('$add', array("n" => 1), "BadMethodCallException"),
+            array('$token', "other", "InvalidArgumentException"),
+            array('$group_key', "team", "InvalidArgumentException"),
+            array('$group_id', "sales", "InvalidArgumentException"),
+        );
+        foreach ($refused as $case) {
+            $modifiers = array('$company_id' => "acme", $case[0] => $case[1]);
+            $this->assertThrows($case[2], function () use ($group, $modifiers) {
+                $group->set("department", "finance", array("plan" => "x"), false, $modifiers);
+            });
+        }
+        $this->assertCount(0, $group->getQueue());
 
-        $view->reset();
-        $this->assertCount(0, $this->_hg->group->getQueue());
-        $this->assertCount(0, $view->getQueue());
+        // a legacy client sends them as given
+        $this->_legacy->group->set("department", "finance", array("plan" => "x"), false, array('$ignore_alias' => true));
+        $this->assertTrue(self::lastMessage($this->_legacy->group)['$ignore_alias']);
     }
 
     /**
-     * Every group call with group key '$company_id' and group id "globex", each taking a group producer
+     * Every group call with group key '$company_id' and group id "globex", each taking a group producer and the
+     * company to state on the call
      */
     private static function globexCompanyGroupCalls() {
         return array(
-            function ($group) { $group->set('$company_id', "globex", array("plan" => "pro")); },
-            function ($group) { $group->setOnce('$company_id', "globex", array("plan" => "pro")); },
-            function ($group) { $group->remove('$company_id', "globex", array("products" => "legacy")); },
-            function ($group) { $group->union('$company_id', "globex", "products", array("analytics")); },
-            function ($group) { $group->deleteGroup('$company_id', "globex"); },
+            function ($group, $company_id) {
+                $group->set('$company_id', "globex", array("plan" => "pro"), false, array('$company_id' => $company_id));
+            },
+            function ($group, $company_id) {
+                $group->setOnce('$company_id', "globex", array("plan" => "pro"), false, array('$company_id' => $company_id));
+            },
+            function ($group, $company_id) {
+                $group->remove('$company_id', "globex", array("products" => "legacy"), false, array('$company_id' => $company_id));
+            },
+            function ($group, $company_id) {
+                $group->union('$company_id', "globex", "products", array("analytics"), false, array('$company_id' => $company_id));
+            },
+            function ($group, $company_id) {
+                $group->deleteGroup('$company_id', "globex", false, array('$company_id' => $company_id));
+            },
         );
     }
 
     public function testCompanyGroupForAnotherCompanyIsRejected() {
         // the service applies the top-level $company_id, so this would update acme's profile
-        foreach (array($this->_hg->forCompany("acme")->group, $this->_hg->group->forCompany("acme")) as $acme) {
-            foreach (self::globexCompanyGroupCalls() as $call) {
-                $e = $this->assertThrows("InvalidArgumentException", function () use ($call, $acme) {
-                    call_user_func($call, $acme);
-                });
-                $this->assertMessageContains('Group $company_id=globex does not match company acme', $e);
-                $this->assertMessageContains("forCompany(globex)->company", $e);
-            }
+        $group = $this->_hg->group;
+        foreach (self::globexCompanyGroupCalls() as $call) {
+            $e = $this->assertThrows("InvalidArgumentException", function () use ($call, $group) {
+                call_user_func($call, $group, "acme");
+            });
+            $this->assertMessageContains('Group $company_id=globex does not match company acme', $e);
         }
         $this->assertCount(0, $this->_hg->group->getQueue());
     }
 
-    public function testCompanyGroupForTheBoundCompanyIsSentUnchanged() {
-        $this->_hg->forCompany("acme")->group->set('$company_id', "acme", array("plan" => "pro"));
+    public function testCompanyProfileStatesTheCompanyTwice() {
+        $this->_hg->group->set('$company_id', "acme", array("plan" => "pro"), false, array('$company_id' => "acme"));
         $msg = self::lastMessage($this->_hg->group);
         unset($msg['$time']);
 
@@ -1081,27 +1040,26 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testCompanyGroupComparesIdsAsStrings() {
-        $this->_hg->forCompany(7)->group->set('$company_id', "7", array("plan" => "pro"));
+        $this->_hg->group->set('$company_id', "7", array("plan" => "pro"), false, array('$company_id' => 7));
         $msg = self::lastMessage($this->_hg->group);
         $this->assertSame("7", $msg['$group_id']);
         $this->assertSame("7", $msg['$company_id']);
 
-        $this->_hg->forCompany("7")->group->set('$company_id', 7, array("plan" => "pro"));
+        $this->_hg->group->set('$company_id', 7, array("plan" => "pro"), false, array('$company_id' => "7"));
         $msg = self::lastMessage($this->_hg->group);
         $this->assertSame(7, $msg['$group_id']);
         $this->assertSame("7", $msg['$company_id']);
 
-        $acme = $this->_hg->forCompany(7)->group;
-        $this->assertThrows("InvalidArgumentException", function () use ($acme) {
-            $acme->set('$company_id', 8, array("plan" => "pro"));
+        $group = $this->_hg->group;
+        $this->assertThrows("InvalidArgumentException", function () use ($group) {
+            $group->set('$company_id', 8, array("plan" => "pro"), false, array('$company_id' => 7));
         });
         $this->assertCount(2, $this->_hg->group->getQueue());
     }
 
     public function testCompanyGroupForAnotherCompanyIsUnchangedForLegacy() {
-        $acme = $this->_legacy->forCompany("acme")->group;
         foreach (self::globexCompanyGroupCalls() as $call) {
-            call_user_func($call, $acme);
+            call_user_func($call, $this->_legacy->group, "acme");
         }
 
         $queue = $this->_legacy->group->getQueue();
@@ -1189,12 +1147,11 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         $this->assertSame("3190316", $msg['$group_id']);
         $this->assertSame("3190317", $msg['$company_id']);
 
-        $acme = $this->_hg->forCompany(42);
-        $acme->group->set("department", "finance", array("plan" => "pro"));
+        $this->_hg->group->set("department", "finance", array("plan" => "pro"), false, array('$company_id' => 42));
         $this->assertSame("42", self::lastMessage($this->_hg->group)['$company_id']);
-        $acme->company->set(array("tier" => "enterprise"));
+        $this->_hg->group->set('$company_id', 42, array("tier" => "enterprise"), false, array('$company_id' => 42));
         $msg = self::lastMessage($this->_hg->group);
-        $this->assertSame("42", $msg['$group_id']);
+        $this->assertSame(42, $msg['$group_id']);
         $this->assertSame("42", $msg['$company_id']);
     }
 
@@ -1205,26 +1162,19 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         $this->assertSame("acme", $props['$company_id']);
         $this->assertSame(5, $props['count']);
 
-        $this->_hg->forCompany("acme")->people->set(self::hgUser(), array("plan" => "pro"));
+        $this->_hg->people->set(self::hgUser(), array("plan" => "pro"));
         $msg = self::lastMessage($this->_hg->group);
         $this->assertSame("user_123", $msg['$group_id']);
         $this->assertSame("acme", $msg['$company_id']);
     }
 
     public function testIntegerIdsAreSentAsStringsForLegacy() {
-        // an identity's ids and the bound company are always sent as strings
+        // an identity's ids are always sent as strings
         $this->_legacy_events->track("Signup", array(), self::identity(array("distinct_id" => 5, "user_id" => 7)));
         $props = self::lastEventProperties($this->_legacy_events);
         $this->assertSame("5", $props['distinct_id']);
         $this->assertSame("7", $props['$user_id']);
 
-        $acme = $this->_legacy->forCompany(42);
-        $acme->group->set("department", "finance", array("plan" => "pro"));
-        $this->assertSame("42", self::lastMessage($this->_legacy->group)['$company_id']);
-        $acme->company->set(array("tier" => "enterprise"));
-        $msg = self::lastMessage($this->_legacy->group);
-        $this->assertSame("42", $msg['$group_id']);
-        $this->assertSame("42", $msg['$company_id']);
     }
 
     public function testCombinedDistinctIdConflictingWithPropertiesIsRejected() {
@@ -1364,19 +1314,15 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         $this->assertEquals('$company: |$user:  ', $props['distinct_id']);
     }
 
-    public function testForCompanyRejectsWhitespaceOnly() {
-        foreach (array($this->_hg, $this->_legacy) as $mp) {
-            foreach (array(" ", "  ") as $blank) {
-                $this->assertThrows("InvalidArgumentException", function () use ($mp, $blank) {
-                    $mp->forCompany($blank);
-                });
-                $this->assertThrows("InvalidArgumentException", function () use ($mp, $blank) {
-                    $mp->group->forCompany($blank);
-                });
-            }
-            $mp->forCompany(" acme ")->company->set(array("tier" => "enterprise"));
-            $this->assertSame(" acme ", self::lastMessage($mp->group)['$company_id']);
+    public function testWhitespaceOnlyCompanyIsRejected() {
+        $mp = $this->_hg;
+        foreach (array(" ", "  ") as $blank) {
+            $this->assertThrows("InvalidArgumentException", function () use ($mp, $blank) {
+                $mp->group->set("department", "finance", array("plan" => "x"), false, array('$company_id' => $blank));
+            });
         }
+        $mp->group->set('$company_id', " acme ", array("tier" => "enterprise"), false, array('$company_id' => " acme "));
+        $this->assertSame(" acme ", self::lastMessage($mp->group)['$company_id']);
     }
 
     public function testCombinedDistinctIdWithWhitespaceOnlyPartsIsRejected() {
@@ -1612,14 +1558,15 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         $this->assertCount(0, $hg->group->getQueue());
     }
 
-    public function testSeparatorInForCompanyIsRejectedForHierarchicalGroups() {
-        $hg = $this->_hg;
-        $this->assertThrows("InvalidArgumentException", function () use ($hg) {
-            $hg->forCompany("ac|me");
+    public function testSeparatorInCompanyIsRejectedForHierarchicalGroups() {
+        $group = $this->_hg->group;
+        $this->assertThrows("InvalidArgumentException", function () use ($group) {
+            $group->set("team", "t1", array("plan" => "pro"), false, array('$company_id' => "ac|me"));
         });
-        $this->assertThrows("InvalidArgumentException", function () use ($hg) {
-            $hg->group->forCompany("ac|me");
+        $this->assertThrows("InvalidArgumentException", function () use ($group) {
+            $group->set('$company_id', "ac|me", array("plan" => "pro"), false, array('$company_id' => "ac|me"));
         });
+        $this->assertCount(0, $group->getQueue());
     }
 
     public function testSeparatorInCombinedDistinctIdPartsIsRejected() {
@@ -1657,13 +1604,10 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
 
         $this->_legacy->people->set('$company:ac|me|$user:u|1', array("plan" => "pro"));
         $this->assertSame('$company:ac|me|$user:u|1', self::lastMessage($this->_legacy->people)['$distinct_id']);
-
-        $this->_legacy->forCompany("ac|me")->group->set("team", "t1", array("plan" => "pro"));
-        $this->assertSame("ac|me", self::lastMessage($this->_legacy->group)['$company_id']);
     }
 
     public function testSeparatorInCustomGroupIdIsAccepted() {
-        $this->_hg->forCompany("acme")->group->set("team", "t|1", array("plan" => "pro"));
+        $this->_hg->group->set("team", "t|1", array("plan" => "pro"), false, array('$company_id' => "acme"));
         $this->assertSame("t|1", self::lastMessage($this->_hg->group)['$group_id']);
     }
 
