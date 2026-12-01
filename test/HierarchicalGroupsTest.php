@@ -952,16 +952,24 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         $this->assertSame("acme", $msg['$company_id']);
     }
 
-    public function testExplicitCompanyIsSentAsGivenForLegacy() {
-        // nothing is checked or converted, so a legacy client sends what it was asked to
-        foreach (array("acme", 42, "", " ", "ac|me", 1.5) as $company_id) {
-            $this->_legacy->group->set("company", "Acme Inc.", array("plan" => "x"), false, array('$company_id' => $company_id));
-            $msg = self::lastMessage($this->_legacy->group);
-
-            $this->assertSame($company_id, $msg['$company_id']);
+    public function testExtraArgumentIsIgnoredForLegacy() {
+        // these methods have always ignored an extra argument, whatever it is, so a legacy client still does
+        $group = $this->_legacy->group;
+        $expected = array('$token', '$group_key', '$group_id', '$time');
+        foreach (array(null, false, "acme", 42, array('$company_id' => "acme"), array('$unset' => array("b"))) as $extra) {
+            $group->set("company", "Acme Inc.", array("plan" => "x"), false, $extra);
+            $this->assertSame(array_merge($expected, array('$set')), array_keys(self::lastMessage($group)));
+            $group->setOnce("company", "Acme Inc.", array("plan" => "x"), false, $extra);
+            $this->assertSame(array_merge($expected, array('$set_once')), array_keys(self::lastMessage($group)));
+            $group->remove("company", "Acme Inc.", array("products" => "legacy"), false, $extra);
+            $this->assertSame(array_merge($expected, array('$remove')), array_keys(self::lastMessage($group)));
+            $group->union("company", "Acme Inc.", "products", array("analytics"), false, $extra);
+            $this->assertSame(array_merge($expected, array('$union')), array_keys(self::lastMessage($group)));
+            $group->deleteGroup("company", "Acme Inc.", false, $extra);
+            $this->assertSame(array_merge($expected, array('$delete')), array_keys(self::lastMessage($group)));
         }
-        $this->_legacy->group->set('$company_id', "globex", array("plan" => "x"), false, array('$company_id' => "acme"));
-        $this->assertSame("acme", self::lastMessage($this->_legacy->group)['$company_id']);
+        $queue = $group->getQueue();
+        $this->assertSame(array("plan" => "x"), $queue[count($queue) - 5]['$set']);
     }
 
     public function testEmptyOrMissingCompanyModifierIsNotACompany() {
@@ -1010,9 +1018,28 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         }
         $this->assertCount(0, $group->getQueue());
 
-        // a legacy client sends them as given
-        $this->_legacy->group->set("department", "finance", array("plan" => "x"), false, array('$ignore_alias' => true));
-        $this->assertTrue(self::lastMessage($this->_legacy->group)['$ignore_alias']);
+    }
+
+    public function testOperationKeysAreRefusedAsModifiers() {
+        $group = $this->_hg->group;
+        foreach (array('$set', '$set_once', '$unset', '$union', '$remove', '$delete') as $operation) {
+            $modifiers = array('$company_id' => "acme", $operation => array("b" => 1));
+            $this->assertThrows("InvalidArgumentException", function () use ($group, $modifiers) {
+                $group->set("department", "finance", array("plan" => "x"), false, $modifiers);
+            });
+            $this->assertThrows("InvalidArgumentException", function () use ($group, $modifiers) {
+                $group->deleteGroup("department", "finance", false, $modifiers);
+            });
+        }
+        $this->assertCount(0, $group->getQueue());
+    }
+
+    public function testNullModifiersAreNoModifiers() {
+        $mp = $this->_hg;
+        $this->assertThrows("LogicException", function () use ($mp) {
+            $mp->group->set("department", "finance", array("plan" => "x"), false, null);
+        });
+        $this->assertCount(0, $mp->group->getQueue());
     }
 
     /**
@@ -1093,7 +1120,8 @@ class HierarchicalGroupsTest extends \PHPUnit\Framework\TestCase {
         foreach ($queue as $msg) {
             $this->assertEquals('$company_id', $msg['$group_key']);
             $this->assertEquals("globex", $msg['$group_id']);
-            $this->assertEquals("acme", $msg['$company_id']);
+            // the extra argument is ignored, as it always was
+            $this->assertArrayNotHasKey('$company_id', $msg);
         }
     }
 
