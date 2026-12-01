@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.12.0](https://github.com/mixpanel/mixpanel-php/tree/2.12.0) (2026-12-01)
+
+### Features
+- hierarchical groups support ([#91](https://github.com/mixpanel/mixpanel-php/pull/91))
+
+### Fixes
+- guard against empty props in People updates ([#89](https://github.com/mixpanel/mixpanel-php/pull/89))
+- add escapeshellarg() hardening in CurlConsumer::_execute_forked() ([#85](https://github.com/mixpanel/mixpanel-php/pull/85))
+
+[Full Changelog](https://github.com/mixpanel/mixpanel-php/compare/2.11.0...2.12.0)
+
 ## [2.11.0](https://github.com/mixpanel/mixpanel-php/tree/2.11.0) (2026-05-13)
 
 - Fix identify regex for $anon_id
