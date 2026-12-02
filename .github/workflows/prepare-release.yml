@@ -60,6 +60,10 @@ jobs:
           {
             echo "tag=${TAG_PREFIX}${VERSION}"
             echo "composer_json=$(echo "$MODULE_CONFIG" | jq -r '.composer_json')"
+            # Newline-separated list of PHP source files holding the `const VERSION = "X.Y.Z"` constant (lib/Base/MixpanelBase.php for analytics).
+            echo "version_files<<EOF"
+            echo "$MODULE_CONFIG" | jq -r '.version_files[]?'
+            echo "EOF"
             echo "changelog=$(echo "$MODULE_CONFIG" | jq -r '.changelog')"
             echo "readme=$(echo "$MODULE_CONFIG" | jq -r '.readme')"
             echo "package_name=$(echo "$MODULE_CONFIG" | jq -r '.package_name')"
@@ -98,8 +102,29 @@ jobs:
       # reads the version from the git tag itself, and putting an explicit
       # version in composer.json is actively discouraged because it goes
       # stale. So the prepare workflow has no "bump composer.json version"
-      # step. The README header + CHANGELOG prepend below are the only file
-      # changes.
+      # step. The SDK still reports a version as $lib_version, so bump the
+      # `VERSION` constant in each of the module's version_files.
+      - name: Bump version constant
+        env:
+          VERSION: ${{ inputs.version }}
+          VERSION_FILES: ${{ steps.config.outputs.version_files }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r vf; do
+            [ -z "$vf" ] && continue
+            if [ ! -f "$vf" ]; then
+              echo "::error::version_files entry not found: $vf"
+              exit 1
+            fi
+            if ! grep -E '^[[:space:]]*const VERSION[[:space:]]*=[[:space:]]*"[^"]+"' "$vf" >/dev/null; then
+              echo "::error::No VERSION constant found in $vf"
+              exit 1
+            fi
+            OLD=$(grep -E '^[[:space:]]*const VERSION[[:space:]]*=[[:space:]]*"[^"]+"' "$vf" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+            echo "Bumping ${vf}: ${OLD} -> ${VERSION}"
+            sed -i.bak -E "s|^([[:space:]]*)const VERSION[[:space:]]*=[[:space:]]*\"[^\"]+\"|\1const VERSION = \"${VERSION}\"|" "$vf"
+            rm -f "${vf}.bak"
+          done <<< "$VERSION_FILES"
 
       - name: Update README version header
         env:
@@ -141,12 +166,17 @@ jobs:
           MODULE: ${{ inputs.module }}
           VERSION: ${{ inputs.version }}
           BRANCH: ${{ steps.config.outputs.branch }}
+          VERSION_FILES: ${{ steps.config.outputs.version_files }}
           CHANGELOG_FILE: ${{ steps.config.outputs.changelog }}
           README: ${{ steps.config.outputs.readme }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add "$CHANGELOG_FILE" "$README"
+          while IFS= read -r FILE; do
+            [ -z "$FILE" ] && continue
+            git add "$FILE"
+          done <<< "$VERSION_FILES"
           git commit -m "release: prepare ${MODULE} ${VERSION}"
           git push origin "$BRANCH"
 
@@ -170,6 +200,7 @@ jobs:
           ### Changes
           - Updates \`${CHANGELOG_FILE}\` with a new section since the last tag
           - Updates \`${README}\` version header
+          - Bumps the \`VERSION\` constant (sent as \`\$lib_version\`) in the module's \`version_files\`, if any
 
           Note: \`composer.json\` is intentionally untouched. Packagist reads the version from the git tag, and there is no \`version\` field in \`composer.json\` to bump.
 
