@@ -102,8 +102,9 @@ class HierarchicalGroupsScenariosTest extends \PHPUnit\Framework\TestCase {
         $this->assertEquals(array("event", "properties"), array_keys($msg));
         $this->assertEquals($event, $msg['event']);
         $props = $msg['properties'];
-        $this->assertKeys(array_merge(array("mp_lib", "token", "time"), $expected_keys), $props);
+        $this->assertKeys(array_merge(array("mp_lib", '$lib_version', "token", "time"), $expected_keys), $props);
         $this->assertEquals("php", $props['mp_lib']);
+        $this->assertEquals(Base_MixpanelBase::VERSION, $props['$lib_version']);
         $this->assertEquals("token", $props['token']);
         return $props;
     }
