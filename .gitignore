@@ -3,4 +3,3 @@
 *.lock
 *.idea
 vendor
-.phpunit.cache

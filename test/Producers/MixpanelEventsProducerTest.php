@@ -99,7 +99,7 @@ class MixpanelEventsProducerTest extends TestCase {
 
     public function testCreateAliasRespectsConsumerSetting() {
         $tmp_file = __DIR__ . '/test.tmp';
-        $this->assertFileDoesNotExist($tmp_file);
+        $this->assertFileNotExists($tmp_file);
 
         $options = array('consumer' => 'file', 'file' => $tmp_file);
         $instance = new Producers_MixpanelEvents('token', $options);
