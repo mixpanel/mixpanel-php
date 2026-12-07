@@ -1,7 +1,6 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-
 class MixpanelTest extends TestCase {
 
     /**
@@ -28,4 +27,3 @@ class MixpanelTest extends TestCase {
     }
 
 }
-

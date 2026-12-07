@@ -104,7 +104,7 @@ jobs:
         # PHPUnit 10.5 requires PHP 8.1+. The test steps below run on 8.1;
         # the production-install smoke test re-pins PHP to 7.4 afterward to
         # confirm the SDK itself still installs on the oldest supported runtime.
-        uses: shivammathur/setup-php@9e72090525849c5e82e596468b86eb55e9cc5401  # v2.32.0
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962  # 2.40.0
         with:
           php-version: '8.1'
           tools: composer:v2
@@ -122,7 +122,7 @@ jobs:
         run: vendor/bin/phpunit
 
       - name: Setup PHP (7.4 for production smoke test)
-        uses: shivammathur/setup-php@9e72090525849c5e82e596468b86eb55e9cc5401  # v2.32.0
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962  # 2.40.0
         with:
           php-version: '7.4'
           tools: composer:v2

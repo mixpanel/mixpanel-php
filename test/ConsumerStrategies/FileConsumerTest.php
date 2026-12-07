@@ -1,7 +1,6 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-
 class ConsumerStrategies_FileConsumerTest extends TestCase {
 
     /**

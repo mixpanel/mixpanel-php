@@ -1,7 +1,6 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-
 class ConsumerStrategies_CurlConsumerTest extends TestCase {
 
     public function testSettings() {
