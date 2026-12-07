@@ -1,6 +1,7 @@
 <?php
+use PHPUnit\Framework\TestCase;
 
-class ConsumerStrategies_SocketConsumerTest extends \PHPUnit\Framework\TestCase {
+class ConsumerStrategies_SocketConsumerTest extends TestCase {
 
     /**
      * @var ConsumerStrategies_SocketConsumer
@@ -24,6 +25,9 @@ class ConsumerStrategies_SocketConsumerTest extends \PHPUnit\Framework\TestCase 
         $this->_instance = null;
     }
 
+    /**
+     * @doesNotPerformAssertions
+     */
     public function testPersist() {
 
     }

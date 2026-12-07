@@ -1,6 +1,7 @@
 <?php
+use PHPUnit\Framework\TestCase;
 
-class MixpanelPeopleProducerTest extends \PHPUnit\Framework\TestCase {
+class MixpanelPeopleProducerTest extends TestCase {
 
     /**
      * @var Producers_MixpanelPeople
@@ -173,7 +174,7 @@ class MixpanelPeopleProducerTest extends \PHPUnit\Framework\TestCase {
         $this->assertEquals("192.168.0.1", $msg['$ip']);
         $this->assertArrayHasKey('$set', $msg);
         $this->assertArrayHasKey('$transactions', $msg['$set']);
-        $this->assertSameSize(array(), $msg['$set']['$transactions']);
+        $this->assertCount(0, $msg['$set']['$transactions']);
     }
 
     public function testDeleteUser() {

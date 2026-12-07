@@ -1,6 +1,7 @@
 <?php
+use PHPUnit\Framework\TestCase;
 
-class MixpanelBaseProducerTest extends \PHPUnit\Framework\TestCase {
+class MixpanelBaseProducerTest extends TestCase {
 
     /**
      * @var _Producers_MixpanelBaseProducer
@@ -68,7 +69,11 @@ class MixpanelBaseProducerTest extends \PHPUnit\Framework\TestCase {
         $queue = $this->_instance->getQueue();
         $this->assertEquals(1, count($queue));
         $this->_instance->flush();
-        $new_instance = new Producers_MixpanelEvents("token", array('max_queue_size' => 0));
+        $new_instance = new Producers_MixpanelEvents("token", array(
+            'max_queue_size' => 0,
+            'consumer' => 'file',
+            'file' => $this->_file
+        ));
         $new_instance->track("test");
         $queue = $new_instance->getQueue();
         $this->assertEquals(0, count($queue));

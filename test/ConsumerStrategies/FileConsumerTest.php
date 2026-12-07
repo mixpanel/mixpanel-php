@@ -1,6 +1,7 @@
 <?php
+use PHPUnit\Framework\TestCase;
 
-class ConsumerStrategies_FileConsumerTest extends \PHPUnit\Framework\TestCase {
+class ConsumerStrategies_FileConsumerTest extends TestCase {
 
     /**
      * @var ConsumerStrategies_FileConsumer

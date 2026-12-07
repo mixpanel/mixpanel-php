@@ -1,6 +1,7 @@
 <?php
+use PHPUnit\Framework\TestCase;
 
-class MixpanelGroupsProducerTest extends \PHPUnit\Framework\TestCase {
+class MixpanelGroupsProducerTest extends TestCase {
 
     /**
      * @var Producers_MixpanelGroups

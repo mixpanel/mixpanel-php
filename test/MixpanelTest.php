@@ -1,6 +1,7 @@
 <?php
+use PHPUnit\Framework\TestCase;
 
-class MixpanelTest extends \PHPUnit\Framework\TestCase {
+class MixpanelTest extends TestCase {
 
     /**
      * @var Mixpanel
@@ -26,4 +27,3 @@ class MixpanelTest extends \PHPUnit\Framework\TestCase {
     }
 
 }
-

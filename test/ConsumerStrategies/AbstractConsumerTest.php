@@ -1,6 +1,7 @@
 <?php
+use PHPUnit\Framework\TestCase;
 
-class ConsumerStrategies_AbstractConsumerTest extends \PHPUnit\Framework\TestCase {
+class ConsumerStrategies_AbstractConsumerTest extends TestCase {
 
     /**
      * @var AbstractConsumer
@@ -42,4 +43,3 @@ class AbstractConsumer extends ConsumerStrategies_AbstractConsumer {
     }
 
 }
-
