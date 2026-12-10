@@ -1,7 +1,7 @@
 Mixpanel PHP Library [![Build Status](https://travis-ci.org/mixpanel/mixpanel-php.svg)](https://travis-ci.org/mixpanel/mixpanel-php)
 ============
 
-##### _December 01, 2026_ - [2.12.0](https://github.com/mixpanel/mixpanel-php/releases/tag/2.12.0)
+##### _December 10, 2026_ - [2.12.1](https://github.com/mixpanel/mixpanel-php/releases/tag/2.12.1)
 
 This library provides an API to track events and update profiles on Mixpanel.
 
