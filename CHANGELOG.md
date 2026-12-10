@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.1](https://github.com/mixpanel/mixpanel-php/tree/2.12.1) (2026-12-10)
+
+### Fixes
+- make getProperty() null-safe and fix skipped tests ([#90](https://github.com/mixpanel/mixpanel-php/pull/90))
+
+[Full Changelog](https://github.com/mixpanel/mixpanel-php/compare/2.12.0...2.12.1)
+
 ## [2.12.0](https://github.com/mixpanel/mixpanel-php/tree/2.12.0) (2026-12-01)
 
 ### Features
