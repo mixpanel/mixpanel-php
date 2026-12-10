@@ -30,6 +30,19 @@ class MixpanelEventsProducerTest extends TestCase {
         $this->assertEquals(1, $queue[0]['properties']['number']);
     }
 
+    public function testTrackSendsLibVersion() {
+        $this->_instance->track("test_event");
+        $queue = $this->_instance->getQueue();
+        $this->assertEquals("php", $queue[0]['properties']['mp_lib']);
+        $this->assertEquals(Base_MixpanelBase::VERSION, $queue[0]['properties']['$lib_version']);
+    }
+
+    public function testTrackKeepsCallerLibVersion() {
+        $this->_instance->track("test_event", array('$lib_version' => "custom"));
+        $queue = $this->_instance->getQueue();
+        $this->assertEquals("custom", $queue[0]['properties']['$lib_version']);
+    }
+
     public function testRegister() {
         $this->_instance->register("super_property", "super_value");
         $this->assertEquals("super_value", $this->_instance->getProperty("super_property"));
