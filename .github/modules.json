@@ -2,7 +2,7 @@
   "analytics": {
     "tag_prefix": "",
     "composer_json": "composer.json",
-    "version_files": [],
+    "version_files": ["lib/Base/MixpanelBase.php"],
     "changelog": "CHANGELOG.md",
     "readme": "README.md",
     "package_name": "mixpanel/mixpanel-php"

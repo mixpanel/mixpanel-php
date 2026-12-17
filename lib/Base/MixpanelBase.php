@@ -10,6 +10,14 @@ class Base_MixpanelBase {
 
 
     /**
+     * The library version, sent as $lib_version on events.
+     * prepare-release.yml updates it on every release, so don't edit it by hand.
+     * @var string
+     */
+    const VERSION = "2.12.0";
+
+
+    /**
      * Default options that can be overridden via the $options constructor arg
      * @var array
      */

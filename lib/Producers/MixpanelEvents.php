@@ -12,7 +12,7 @@ class Producers_MixpanelEvents extends Producers_MixpanelBaseProducer {
      * An array of properties to attach to every tracked event
      * @var array
      */
-    private $_super_properties = array("mp_lib" => "php");
+    private $_super_properties = array("mp_lib" => "php", '$lib_version' => Base_MixpanelBase::VERSION);
 
 
     /**
