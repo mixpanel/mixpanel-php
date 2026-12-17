@@ -1,4 +1,4 @@
-Mixpanel PHP Library [![Build Status](https://travis-ci.org/mixpanel/mixpanel-php.svg)](https://travis-ci.org/mixpanel/mixpanel-php)
+Mixpanel PHP Library [![Tests](https://github.com/mixpanel/mixpanel-php/actions/workflows/test.yml/badge.svg)](https://github.com/mixpanel/mixpanel-php/actions/workflows/test.yml)
 ============
 
 ##### _December 10, 2026_ - [2.12.1](https://github.com/mixpanel/mixpanel-php/releases/tag/2.12.1)
@@ -7,6 +7,8 @@ This library provides an API to track events and update profiles on Mixpanel.
 
 Install with Composer
 ------------
+Requires PHP 7.4 or later.
+
 Add mixpanel/mixpanel-php as a dependency and run composer update
 
 ```json

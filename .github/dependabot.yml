@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: "composer"
+    directory: "/"
+    commit-message:
+      prefix: "chore"
+    ignore:
+      # PHPUnit 10+ requires PHP 8.1; the test matrix starts at 7.4.
+      - dependency-name: "phpunit/phpunit"
+        update-types: ["version-update:semver-major"]
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 30
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    commit-message:
+      prefix: "chore"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 30
