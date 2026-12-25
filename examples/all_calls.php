@@ -64,7 +64,7 @@ $mp->people->deleteUser($user_id);
 // create an alias for user 12345 (note that this is done synchronously)
 $mp->createAlias($user_id, "johndoe1");
 
-// track an even using the alias
+// track an event using the alias
 $mp->track("logout", array("distinct_id" => "johndoe1"));
 
 // manually put messages on the queue (useful for batch processing)

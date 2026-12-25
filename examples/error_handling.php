@@ -4,7 +4,7 @@ require_once("consumers/ObConsumer.php"); // import the Mixpanel class
 
 // define a callback function to handle errors made in a consumer
 function handleError($code, $data) {
-    echo "This is my  customer error handler. I've received an error! code = " . $code . " : data = " . $data . "<br />";
+    echo "This is my custom error handler. I've received an error! code = " . $code . " : data = " . $data . "<br />";
 }
 
 // instantiate Mixpanel with some different options including a custom consumer and a custom error callback

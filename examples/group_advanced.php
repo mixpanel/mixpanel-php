@@ -5,7 +5,7 @@ require_once("../lib/Mixpanel.php");
 // instantiate the Mixpanel class
 $mp = Mixpanel::getInstance("MIXPANEL_PROJECT_TOKEN");
 
-//create or update a grou pprofile with properties Industry and Product
+//create or update a group profile with properties Industry and Product
 $mp->group->set("company","Mixpanel3", array(
     'Industry'       => "Tech",
     'Product'        => "Product Analytics",

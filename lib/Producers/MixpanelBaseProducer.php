@@ -50,7 +50,7 @@ abstract class Producers_MixpanelBaseProducer extends Base_MixpanelBase {
 
 
     /**
-     * Creates a new MixpanelBaseProducer, assings Mixpanel project token, registers custom Consumers, and instantiates
+     * Creates a new MixpanelBaseProducer, assigns Mixpanel project token, registers custom Consumers, and instantiates
      * the desired consumer
      * @param $token
      * @param array $options
@@ -59,7 +59,7 @@ abstract class Producers_MixpanelBaseProducer extends Base_MixpanelBase {
 
         parent::__construct($options);
 
-        // register any customer consumers
+        // register any custom consumers
         if (isset($options["consumers"])) {
             $this->_consumers = array_merge($this->_consumers, $options['consumers']);
         }
