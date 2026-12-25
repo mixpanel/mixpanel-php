@@ -181,7 +181,7 @@ class Producers_MixpanelEvents extends Producers_MixpanelBaseProducer {
 
 
     /**
-     * Un-register an property to be sent with every event.
+     * Un-register a property to be sent with every event.
      * @param string $property
      */
     public function unregister($property) {
